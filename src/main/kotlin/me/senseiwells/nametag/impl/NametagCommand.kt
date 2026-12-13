@@ -1,8 +1,8 @@
 package me.senseiwells.nametag.impl
 
-import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.mojang.brigadier.builder.LiteralArgumentBuilder
+import com.mojang.brigadier.builder.RequiredArgumentBuilder
 import com.mojang.brigadier.context.CommandContext
 import com.mojang.brigadier.exceptions.DynamicCommandExceptionType
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType
@@ -10,15 +10,18 @@ import me.senseiwells.nametag.CustomNameTags
 import me.senseiwells.nametag.impl.config.NametagDefinition
 import me.senseiwells.nametag.impl.config.PlayerSelector
 import net.casual.arcade.commands.CommandTree
-import net.casual.arcade.commands.argument
 import net.casual.arcade.commands.arguments.MappedArgument
-import net.casual.arcade.commands.literal
-import net.casual.arcade.commands.requiresPermission
-import net.casual.arcade.commands.success
-import net.casual.arcade.commands.suggests
+import net.casual.arcade.commands.utils.argument
+import net.casual.arcade.commands.utils.literal
+import net.casual.arcade.commands.utils.requiresPermission
+import net.casual.arcade.commands.utils.success
 import net.minecraft.commands.CommandBuildContext
 import net.minecraft.commands.CommandSourceStack
 import net.minecraft.commands.arguments.GameProfileArgument
+import net.minecraft.commands.arguments.IntegerArgument
+import net.minecraft.commands.arguments.StringArgument
+import net.minecraft.commands.suggestions.SuggestionContext
+import net.minecraft.commands.suggestions.SuggestionProviders
 import net.minecraft.network.chat.Component
 import net.minecraft.server.permissions.PermissionLevel
 import net.minecraft.server.players.NameAndId
@@ -32,17 +35,17 @@ object NametagCommand: CommandTree<CommandSourceStack> {
         return CommandTree.buildLiteral("nametag") {
             requiresPermission(CustomNameTags.id("commands.nametag"), PermissionLevel.GAMEMASTERS)
             literal("create") {
-                argument("id", StringArgumentType.string()) {
-                    argument("text", StringArgumentType.greedyString()) {
+                argument("id", StringArgument.string()) {
+                    argument("text", StringArgument.greedyString()) {
                         executes(::create)
                     }
                 }
             }
             literal("edit") {
-                argument("id", StringArgumentType.string()) {
-                    suggests { _ -> idSuggestions(NametagManager.config.globalNametagIds()) }
+                argument("id", StringArgument.string()) {
+                    suggestNametagIds(NametagManager.config::globalNametagIds)
                     literal("text") {
-                        argument("text", StringArgumentType.greedyString()) {
+                        argument("text", StringArgument.greedyString()) {
                             executes(::editText)
                         }
                     }
@@ -52,15 +55,15 @@ object NametagCommand: CommandTree<CommandSourceStack> {
                         }
                     }
                     literal("priority") {
-                        argument("priority", IntegerArgumentType.integer()) {
+                        argument("priority", IntegerArgument.integer()) {
                             executes(::editPriority)
                         }
                     }
                 }
             }
             literal("delete") {
-                argument("id", StringArgumentType.string()) {
-                    suggests { _ -> idSuggestions(NametagManager.config.globalNametagIds()) }
+                argument("id", StringArgument.string()) {
+                    suggestNametagIds(NametagManager.config::globalNametagIds)
                     executes(::delete)
                 }
             }
@@ -70,29 +73,29 @@ object NametagCommand: CommandTree<CommandSourceStack> {
             literal("player") {
                 argument("players", GameProfileArgument.gameProfile()) {
                     literal("give") {
-                        argument("id", StringArgumentType.string()) {
-                            suggests { _ -> idSuggestions(NametagManager.config.allNametagIds()) }
+                        argument("id", StringArgument.string()) {
+                            suggestNametagIds(NametagManager.config::allNametagIds)
                             executes(::give)
                         }
                     }
                     literal("revoke") {
-                        argument("id", StringArgumentType.string()) {
-                            suggests { _ -> idSuggestions(NametagManager.config.allNametagIds()) }
+                        argument("id", StringArgument.string()) {
+                            suggestNametagIds(NametagManager.config::allNametagIds)
                             executes(::revoke)
                         }
                     }
                     literal("set") {
-                        argument("id", StringArgumentType.string()) {
-                            suggests { _ -> idSuggestions(NametagManager.config.allNametagIds()) }
-                            argument("text", StringArgumentType.greedyString()) {
+                        argument("id", StringArgument.string()) {
+                            suggestNametagIds(NametagManager.config::allNametagIds)
+                            argument("text", StringArgument.greedyString()) {
                                 executes(::setText)
                             }
                         }
                     }
                     literal("reset") {
                         executes(::resetAll)
-                        argument("id", StringArgumentType.string()) {
-                            suggests { _ -> idSuggestions(NametagManager.config.allNametagIds()) }
+                        argument("id", StringArgument.string()) {
+                            suggestNametagIds(NametagManager.config::allNametagIds)
                             executes(::reset)
                         }
                     }
@@ -105,8 +108,8 @@ object NametagCommand: CommandTree<CommandSourceStack> {
     }
 
     private fun create(context: CommandContext<CommandSourceStack>): Int {
-        val id = StringArgumentType.getString(context, "id")
-        val text = StringArgumentType.getString(context, "text")
+        val id = StringArgument.getString(context, "id")
+        val text = StringArgument.getString(context, "text")
         if (NametagManager.hasDefinition(id)) {
             throw ALREADY_EXISTS.create(id)
         }
@@ -115,15 +118,15 @@ object NametagCommand: CommandTree<CommandSourceStack> {
     }
 
     private fun editText(context: CommandContext<CommandSourceStack>): Int {
-        val id = StringArgumentType.getString(context, "id")
-        val text = StringArgumentType.getString(context, "text")
+        val id = StringArgument.getString(context, "id")
+        val text = StringArgument.getString(context, "text")
         val definition = NametagManager.getDefinition(id) ?: throw NO_SUCH_NAMETAG.create(id)
         this.setDefinitionAndSave(context, id, definition.copy(text = Component.literal(text)))
         return context.source.success(Component.literal("Successfully updated the text of nametag '$id'"))
     }
 
     private fun editFor(context: CommandContext<CommandSourceStack>): Int {
-        val id = StringArgumentType.getString(context, "id")
+        val id = StringArgument.getString(context, "id")
         val selector = MappedArgument.getMapped<PlayerSelector>(context, "who")
         val definition = NametagManager.getDefinition(id) ?: throw NO_SUCH_NAMETAG.create(id)
         this.setDefinitionAndSave(context, id, definition.copy(observees = selector))
@@ -131,15 +134,15 @@ object NametagCommand: CommandTree<CommandSourceStack> {
     }
 
     private fun editPriority(context: CommandContext<CommandSourceStack>): Int {
-        val id = StringArgumentType.getString(context, "id")
-        val priority = IntegerArgumentType.getInteger(context, "priority")
+        val id = StringArgument.getString(context, "id")
+        val priority = IntegerArgument.getInteger(context, "priority")
         val definition = NametagManager.getDefinition(id) ?: throw NO_SUCH_NAMETAG.create(id)
         this.setDefinitionAndSave(context, id, definition.copy(priority = priority))
         return context.source.success(Component.literal("Successfully updated the priority of nametag '$id'"))
     }
 
     private fun delete(context: CommandContext<CommandSourceStack>): Int {
-        val id = StringArgumentType.getString(context, "id")
+        val id = StringArgument.getString(context, "id")
         NametagManager.removeDefinition(id) ?: throw NO_SUCH_NAMETAG.create(id)
         NametagManager.save()
         NametagManager.refreshAll(context.source.server)
@@ -159,7 +162,7 @@ object NametagCommand: CommandTree<CommandSourceStack> {
     }
 
     private fun give(context: CommandContext<CommandSourceStack>): Int {
-        val id = StringArgumentType.getString(context, "id")
+        val id = StringArgument.getString(context, "id")
         val profiles = GameProfileArgument.getGameProfiles(context, "players")
         if (!NametagManager.hasDefinition(id) && profiles.none { NametagManager.getOverride(it, id) != null }) {
             throw NO_SUCH_NAMETAG.create(id)
@@ -171,7 +174,7 @@ object NametagCommand: CommandTree<CommandSourceStack> {
     }
 
     private fun revoke(context: CommandContext<CommandSourceStack>): Int {
-        val id = StringArgumentType.getString(context, "id")
+        val id = StringArgument.getString(context, "id")
         val profiles = GameProfileArgument.getGameProfiles(context, "players")
         for (profile in profiles) {
             NametagManager.updateOverride(profile, id) { it.copy(enabled = false) }
@@ -180,8 +183,8 @@ object NametagCommand: CommandTree<CommandSourceStack> {
     }
 
     private fun setText(context: CommandContext<CommandSourceStack>): Int {
-        val id = StringArgumentType.getString(context, "id")
-        val text = StringArgumentType.getString(context, "text")
+        val id = StringArgument.getString(context, "id")
+        val text = StringArgument.getString(context, "text")
         val profiles = GameProfileArgument.getGameProfiles(context, "players")
         for (profile in profiles) {
             NametagManager.updateOverride(profile, id) { it.copy(text = Component.literal(text)) }
@@ -190,7 +193,7 @@ object NametagCommand: CommandTree<CommandSourceStack> {
     }
 
     private fun reset(context: CommandContext<CommandSourceStack>): Int {
-        val id = StringArgumentType.getString(context, "id")
+        val id = StringArgument.getString(context, "id")
         val profiles = GameProfileArgument.getGameProfiles(context, "players")
         var removed = 0
         for (profile in profiles) {
@@ -241,10 +244,11 @@ object NametagCommand: CommandTree<CommandSourceStack> {
         return context.source.success(Component.literal(message))
     }
 
-    private fun idSuggestions(ids: Collection<String>): List<String> {
-        return ids.map(StringArgumentType::escapeIfRequired)
+    private fun RequiredArgumentBuilder<CommandSourceStack, *>.suggestNametagIds(ids: () -> Collection<String>) {
+        this.suggests(SuggestionProviders.serverOnly { _, _, builder ->
+            SuggestionContext.suggest(ids.invoke().map(StringArgumentType::escapeIfRequired), builder)
+        })
     }
-
 
     private fun describe(profiles: Collection<NameAndId>): String {
         return profiles.singleOrNull()?.name ?: "${profiles.size} players"

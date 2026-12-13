@@ -12,7 +12,7 @@ plugins {
     java
 }
 
-val modVersion = "2.0.0"
+val modVersion = "2.1.0"
 val releaseVersion = "${modVersion}+${libs.versions.minecraft.get()}"
 version = releaseVersion
 group = "me.senseiwells"
@@ -80,22 +80,9 @@ tasks {
         file = jar.get().archiveFile
         changelog.set(
             """
-            This version contains a redesign of the nametag config system
+            Update to 26.4
             
-            - Added per-player nametag overrides. Now a defined nametag can be completely
-              overridden on a per-player basis. Most usefully, you can override what
-              text displays for specific players, as well as whether or not nametags
-              are attached to specific players. See the updated mod page for more information. 
-            - Nametags now have priority, nametags will still render in the order they are
-              defined in the config, but this can be further controlled via a specific priority value
-            - Expand the `/nametag` command to allow for more in-game configuration
-              - Added the `/nametag edit` command to edit a nametags text, who it attaches to
-                and its priority
-              - Added the `/nametag player` command to edit per-player overrides
-            - Migrated to version 2 of the config
-              - The format of the config has changed, see the mod page for specifics
-              - All old config files will be automatically updated (and backed up just in case)
-              - Invalid configs are now backed up instead of just being overwritten
+            - Fix a bug that caused nametag text to be slightly darker than vanilla
             """.trimIndent()
         )
         type = STABLE

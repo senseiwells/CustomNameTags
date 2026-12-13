@@ -5,7 +5,7 @@ import me.senseiwells.nametag.impl.NametagCommand
 import me.senseiwells.nametag.impl.NametagManager
 import me.senseiwells.nametag.impl.placeholder.ExtraPlayerPlaceholders
 import me.senseiwells.nametag.impl.predicate.ExtraPredicates
-import net.casual.arcade.commands.register
+import net.casual.arcade.commands.utils.register
 import net.casual.arcade.events.GlobalEventHandler
 import net.casual.arcade.events.server.ServerRegisterCommandEvent
 import net.casual.arcade.events.server.ServerStartEvent

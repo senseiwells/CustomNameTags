@@ -19,6 +19,7 @@ group = "me.senseiwells"
 
 repositories {
     mavenCentral()
+    maven("https://maven.casualchampionships.net/snapshots")
     maven("https://maven.parchmentmc.org/")
     maven("https://jitpack.io")
     maven("https://maven.nucleoid.xyz")

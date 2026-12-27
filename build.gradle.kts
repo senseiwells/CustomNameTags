@@ -12,14 +12,13 @@ plugins {
     java
 }
 
-val modVersion = "2.1.0"
+val modVersion = "2.1.1"
 val releaseVersion = "${modVersion}+${libs.versions.minecraft.get()}"
 version = releaseVersion
 group = "me.senseiwells"
 
 repositories {
     mavenCentral()
-    maven("https://maven.supersanta.me/snapshots")
     maven("https://maven.parchmentmc.org/")
     maven("https://jitpack.io")
     maven("https://maven.nucleoid.xyz")
@@ -80,9 +79,7 @@ tasks {
         file = jar.get().archiveFile
         changelog.set(
             """
-            Update to 26.4
-            
-            - Fix a bug that caused nametag text to be slightly darker than vanilla
+            - Fix a memory leak in singleplayer (thanks Inkarro)
             """.trimIndent()
         )
         type = STABLE
